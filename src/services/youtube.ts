@@ -21,23 +21,6 @@ const BROWSER_HEADERS = {
   Referer: "https://www.youtube.com/",
 };
 
-/** 单个外发请求的超时上限（ms），超时即中止以快速回退 */
-const FETCH_TIMEOUT_MS = 6000;
-
-/** 带超时的 fetch：超时触发 AbortError，由上层 try/catch 捕获后降级 */
-async function fetchWithTimeout(
-  input: string,
-  init: RequestInit = {},
-): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-  try {
-    return await fetch(input, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /** 解析 YouTube 链接得到 11 位 videoId，失败返回 null */
 export function parseVideoId(url: string): string | null {
   const match = url.match(VIDEO_ID_RE);
@@ -94,7 +77,7 @@ async function fetchTrackText(player: PlayerResponse): Promise<string | null> {
   if (!track?.baseUrl) return null;
 
   const url = track.baseUrl + "&fmt=json3";
-  const res = await fetchWithTimeout(url, {
+  const res = await fetch(url, {
     headers: BROWSER_HEADERS,
     cf: { cache: "bypass" },
   });
@@ -106,7 +89,7 @@ async function fetchTrackText(player: PlayerResponse): Promise<string | null> {
 
 /** 主路径：InnerTube player API */
 async function viaInnerTube(videoId: string): Promise<SubtitleResult | null> {
-  const res = await fetchWithTimeout(
+  const res = await fetch(
     "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
     {
       method: "POST",
@@ -131,7 +114,7 @@ async function viaInnerTube(videoId: string): Promise<SubtitleResult | null> {
 
 /** 兜底路径：解析 watch 页 HTML 中的 ytInitialPlayerResponse */
 async function viaHtml(videoId: string): Promise<SubtitleResult | null> {
-  const res = await fetchWithTimeout(`https://www.youtube.com/watch?v=${videoId}`, {
+  const res = await fetch(`https://www.youtube.com/watch?v=${videoId}`, {
     headers: BROWSER_HEADERS,
     cf: { cache: "bypass" },
   });
